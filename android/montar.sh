@@ -8,7 +8,7 @@ S=saida; rm -rf $S; mkdir -p $S/classes $S/assets
 cp -r ../web/. $S/assets/
 "$BT/aapt2" compile --dir res -o $S/res.zip
 "$BT/aapt2" link -I "$PLAT" --manifest AndroidManifest.xml -A $S/assets \
-  --min-sdk-version 24 --target-sdk-version 34 --version-code 2 --version-name 0.2 \
+  --min-sdk-version 24 --target-sdk-version 34 --version-code 3 --version-name 0.3 \
   -o $S/base.apk $S/res.zip --java $S/gen
 # -parameters evita uma falha do d8 34 com JDK 21 ou mais novo
 javac -parameters --release 11 -cp "$PLAT" -d $S/classes $(find src $S/gen -name '*.java')

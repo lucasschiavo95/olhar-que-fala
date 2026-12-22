@@ -209,7 +209,7 @@ const AJUDA = [
   ['Prepare', [['Tela firme na frente do rosto.', 'Celular a uns 40 cm; notebook ou tablet a uns 50 cm.'],
     ['Luz no rosto.', 'À noite, um abajur ajuda. Evite janela clara atrás da pessoa.'],
     ['Mesma inclinação da cabeça.', 'Se a cabeça fica de lado, incline a tela para o mesmo lado.'],
-    ['Tomada e volume alto.', 'O alarme toca no volume em que o aparelho estiver.']]],
+    ['Tomada e volume alto.', window.Nativo ? 'O alarme sobe sozinho para o volume máximo; as frases usam o volume do celular.' : 'O alarme toca no volume em que o aparelho estiver.']]],
   ['Use', [['Olhar:', 'a pessoa olha bem para o lado da opção, até passar da borda da tela, sem virar a cabeça. O botão enche e está escolhido. Depois ela volta a olhar para o meio.'],
     ['Piscar:', 'quando a opção certa acender, a pessoa fecha os olhos até ouvir o bipe e abre.'],
     ['Perguntas:', 'faça a pergunta e aperte “Sim ou não?” no alto da tela.'],
