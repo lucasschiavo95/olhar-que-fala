@@ -13,11 +13,8 @@ concurrency:
   group: pages
   cancel-in-progress: false
 jobs:
-  publicar:
+  preparar:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.site.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -27,5 +24,13 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: web
+  # Tarefa separada: logo após o envio, o GitHub pode ainda não listar o arquivo.
+  publicar:
+    needs: preparar
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.site.outputs.page_url }}
+    steps:
       - id: site
         uses: actions/deploy-pages@v5
