@@ -1,0 +1,105 @@
+:root {
+  --fundo: #fff; --tinta: #17172f; --suave: #e9e9f2; --meio: #55556f;
+  --cima: #d4213d; --esquerda: #1559d6; --direita: #0a6b78; --aviso: #ffc21a; --baixo: #5b2a9d;
+  color-scheme: light;
+}
+:root.escuro { --fundo: #101020; --tinta: #f4f4fb; --suave: #2a2a44; --meio: #b6b6cf; color-scheme: dark; }
+* { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--fundo); color: var(--tinta); font: 18px/1.4 Roboto, system-ui, sans-serif; user-select: none; -webkit-user-select: none; overflow-x: hidden; }
+#tela { height: 100%; }
+h1 { font-size: clamp(30px, 9vw, 46px); line-height: 1.05; margin: 0; font-weight: 800; }
+h2 { font-size: 26px; line-height: 1.15; margin: 0; font-weight: 800; }
+p { margin: 0; }
+button { font: inherit; font-weight: 700; color: inherit; background: var(--suave); border: 0; border-radius: 16px; min-height: 60px; padding: 12px 18px; cursor: pointer; }
+button:focus-visible { outline: 4px solid var(--esquerda); outline-offset: 3px; }
+button.forte { background: var(--esquerda); color: #fff; font-size: 22px; min-height: 76px; }
+button:disabled { opacity: .45; }
+
+/* A câmera só aparece na etapa de posicionar */
+#video { position: fixed; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+#video.visivel { position: absolute; z-index: 1; opacity: 1; object-fit: cover; transform: scaleX(-1); border-radius: 24px; }
+
+/* Telas do cuidador */
+.folha { min-height: 100%; max-width: 640px; margin: 0 auto; padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 16px; }
+.folha .empurra { margin-top: auto; }
+.linha { display: flex; gap: 12px; }
+.linha > * { flex: 1; }
+.nota { color: var(--meio); font-size: 16px; }
+.olhos { width: 100%; max-width: 420px; align-self: center; display: block; }
+.olhos .iris { transition: transform .35s; }
+.opcao { display: flex; align-items: center; gap: 16px; text-align: left; padding: 16px; font-weight: 400; }
+.opcao b { display: block; font-size: 20px; }
+.opcao i { flex: none; width: 52px; text-align: center; font-style: normal; font-size: 40px; line-height: 1; }
+.janela { flex: 1; min-height: 240px; max-height: 60vh; border-radius: 24px; background: #000; }
+.dica { font-size: 22px; font-weight: 700; padding: 16px; border-radius: 16px; background: var(--aviso); color: #17172f; text-align: center; }
+.dica.boa { background: #0b7a45; color: #fff; }
+.centro { justify-content: center; text-align: center; gap: 24px; }
+.barra { height: 14px; border-radius: 7px; background: var(--suave); overflow: hidden; }
+.barra > div { height: 100%; width: 100%; background: var(--esquerda); transform: scaleX(0); transform-origin: left; }
+.ajuste { display: grid; gap: 8px; }
+.ajuste > div { display: flex; gap: 8px; }
+.ajuste button { flex: 1; min-height: 54px; padding: 8px 6px; }
+.ajuste button[aria-pressed=true] { background: var(--tinta); color: var(--fundo); }
+textarea { width: 100%; flex: 1; min-height: 240px; font: inherit; font-size: 20px; line-height: 1.6; padding: 14px; border-radius: 16px; border: 2px solid var(--meio); background: var(--fundo); color: inherit; user-select: text; -webkit-user-select: text; }
+ol { margin: 0; padding-left: 26px; display: grid; gap: 12px; }
+
+/* Página inicial */
+.casa h2 { font-size: clamp(26px, 3.4vw, 38px); margin-bottom: 20px; }
+.capa { background: #1559d6; color: #fff; display: grid; align-items: center; gap: 24px 48px; padding: max(36px, env(safe-area-inset-top)) max(20px, calc((100vw - 1160px) / 2)) 40px; }
+.capa > div { display: grid; gap: 18px; }
+.capa h1 { font-size: clamp(40px, 7vw, 76px); }
+.capa p { font-size: clamp(18px, 2vw, 23px); max-width: 32em; }
+.capa .olhos { max-width: 560px; order: -1; color: #0b1e52; justify-self: center; }
+.capa .olhos .iris { transition-duration: .12s; }
+.acoes { display: flex; flex-wrap: wrap; gap: 12px; }
+.acoes button { font-size: 21px; min-height: 68px; padding: 12px 28px; }
+.capa button:focus-visible { outline-color: #fff; }
+.claro { background: #fff; color: #0b1e52; }
+.vazado { background: transparent; color: #fff; box-shadow: inset 0 0 0 3px #fff; }
+.capa .recado { background: #ffc21a; color: #17172f; border-radius: 12px; padding: 12px 16px; font-size: 17px; }
+.casa section { padding: 40px max(20px, calc((100vw - 1160px) / 2)); }
+.jeitos, .avisos { display: grid; gap: 24px 40px; }
+.jeitos i { font-style: normal; font-size: 52px; line-height: 1.1; }
+.jeitos h3 { font-size: 22px; margin: 8px 0 4px; }
+.faixa { background: #17172f; color: #fff; }
+.avisos b { display: block; font-size: 20px; margin-bottom: 4px; }
+.casa nav { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 28px max(20px, calc((100vw - 1160px) / 2)) max(28px, env(safe-area-inset-bottom)); }
+@media (min-width: 760px) {
+  .capa { grid-template-columns: 1.15fr 1fr; padding-block: 72px; }
+  .capa .olhos { order: 0; }
+  .jeitos, .avisos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* Prancha de quem fala com os olhos */
+.uso { height: 100%; display: flex; flex-direction: column; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+.topo { display: flex; align-items: center; gap: 8px; padding: 6px 8px; }
+.topo button { min-height: 48px; padding: 6px 14px; font-size: 16px; white-space: nowrap; }
+.topo .sinal { flex: 1; font-size: 15px; text-align: center; color: var(--meio); }
+.topo .sinal.ruim { color: #fff; background: var(--cima); border-radius: 10px; padding: 6px; font-weight: 700; }
+.prancha { flex: 1; min-height: 0; display: grid; gap: 8px; padding: 0 8px 8px; }
+.cruz { grid-template-columns: 1fr clamp(56px, 18vw, 220px) 1fr; }
+.bloco { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border-radius: 20px; padding: 8px; font-size: clamp(20px, 5.6vw, 38px); line-height: 1.1; font-weight: 800; color: #fff; min-height: 0; }
+.bloco i { font-style: normal; font-size: 1.9em; line-height: 1.1; }
+.bloco > * { position: relative; }
+.bloco .enche { position: absolute; inset: 0; background: #17172f; transform: scaleX(0); transform-origin: left; }
+.bloco.olhando { outline: 6px solid #ffc21a; outline-offset: -6px; }
+.d-cima { grid-area: cima; background: var(--cima); }
+.d-esquerda { grid-area: esquerda; background: var(--esquerda); }
+.d-direita { grid-area: direita; background: var(--direita); }
+.d-baixo { grid-area: baixo; background: var(--baixo); }
+.meio { grid-area: meio; display: grid; place-items: center; }
+.meio span { width: 22px; height: 22px; border-radius: 50%; background: var(--meio); }
+.lista { grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; }
+.lista .bloco { background: var(--suave); color: var(--tinta); }
+.lista .bloco.vez { background: var(--esquerda); color: #fff; }
+.lista .bloco.vez.valeu { background: #0b7a45; }
+.falando { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; text-align: center; padding: 24px; background: #0b7a45; color: #fff; font-size: clamp(32px, 9vw, 64px); line-height: 1.1; font-weight: 800; }
+.falando i { font-style: normal; font-size: 1.8em; line-height: 1; }
+.socorro { background: var(--cima); animation: pulsa 1s infinite alternate; }
+.socorro .bloco { background: #fff; color: #17172f; width: 100%; max-width: 480px; padding: 24px; }
+@keyframes pulsa { to { background: #8f0f24; } }
+.descanso { background: #0b0b16; color: #a9a9c4; font-size: 24px; font-weight: 400; }
+@media (prefers-reduced-motion: reduce) { .socorro { animation: none; } .olhos .iris { transition: none; } }
+@media (orientation: landscape) and (max-height: 520px) { .bloco { flex-direction: row; gap: 14px; font-size: clamp(18px, 7vh, 30px); } .bloco i { font-size: 1.5em; } .olhos { max-width: 240px; } .janela { min-height: 160px; } }
+@media (min-width: 900px) and (min-height: 600px) { .bloco { font-size: clamp(30px, 3.4vw, 60px); gap: 12px; } .meio span { width: 34px; height: 34px; } .lista { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

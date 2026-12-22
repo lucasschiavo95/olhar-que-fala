@@ -1,0 +1,11 @@
+{
+  "name": "Olhar que Fala", "short_name": "Olhar que Fala", "lang": "pt-BR",
+  "description": "Quem não consegue falar pede o que precisa movendo os olhos ou piscando.",
+  "start_url": "./", "scope": "./", "display": "standalone",
+  "background_color": "#1559d6", "theme_color": "#1559d6",
+  "icons": [
+    { "src": "icones/olho-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icones/olho-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icones/olho-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

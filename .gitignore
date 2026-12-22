@@ -1,0 +1,6 @@
+android/saida/
+saida/
+node_modules/
+*.apk
+*.keystore
+*.idsig

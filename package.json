@@ -1,0 +1,1 @@
+{"name":"olhar-que-fala","private":true,"type":"module","scripts":{"test":"node --test test/*.test.mjs","test:inteiro":"node test/inteiro.cjs olhar & node test/inteiro.cjs piscar; wait"}}
