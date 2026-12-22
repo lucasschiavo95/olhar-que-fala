@@ -1,5 +1,5 @@
 import { medir, calibrar, Classificador, Permanencia, Piscada, Sequencia } from './olhar.js';
-import { PRANCHAS, paginar, posicionar } from './pranchas.js';
+import { PRANCHAS, TITULOS, paginar, posicionar } from './pranchas.js';
 import { falar, calar, situacaoDaVoz, destravarSom, bipe, confirma, ligarSirene, desligarSirene } from './voz.js';
 import { Camera } from './camera.js';
 
@@ -34,9 +34,17 @@ function mostrar(html, { voltar = null, leitura = null, cameraVisivel = false } 
   video.classList.toggle('visivel', cameraVisivel);
   tela.innerHTML = html;
   scrollTo(0, 0);
+  // Leva o teclado e o leitor de tela para o título da tela nova.
+  const titulo = tela.querySelector('h1');
+  if (titulo && geracao > 1) { titulo.tabIndex = -1; titulo.focus({ preventScroll: true }); }
+  document.title = titulo && !tela.querySelector('.casa') ? `${titulo.textContent} · Olhar que Fala` : 'Olhar que Fala';
   return geracao;
 }
 const ao = (id, fn) => document.getElementById(id)?.addEventListener('click', fn);
+
+/** Topo igual em todas as telas do cuidador: voltar sempre no mesmo lugar. */
+const cabeca = (titulo, passo) => `<header class="cabeca"><button id="sair"><span aria-hidden="true">‹</span> Voltar</button>${passo
+  ? `<span class="passo">Passo ${passo} de 3<span class="pontos" aria-hidden="true">${[1, 2, 3].map(n => `<i class="${n <= passo ? 'feito' : ''}"></i>`).join('')}</span></span>` : ''}</header><h1>${titulo}</h1>`;
 
 const RUMO = { centro: [0, 0], cima: [0, -20], baixo: [0, 18], esquerda: [-30, 0], direita: [30, 0] };
 function olhos(para = 'centro') {
@@ -61,26 +69,32 @@ function inicio() {
   desligarSirene(); calar(); camera.desligar(); window.Nativo?.travarGiro(false);
   cfg.emUso = false; guardar(); manterAcesa(false);
   const tem = cfg.modo === 'toque' || cfg.ajustes[cfg.modo];
-  const recado = pediuCamera() ? '<p class="recado">Acabou de permitir a câmera? A página recarrega nessa hora. É só clicar de novo.</p>' : '';
-  mostrar(`<div class="casa">
-    <header class="capa"><div>
-      <h1>Olhar que Fala</h1>
+  const recado = pediuCamera() ? '<p class="recado">Acabou de permitir a câmera? A página recarrega nessa hora. É só começar de novo.</p>' : '';
+  const meu = mostrar(`<div class="casa">
+    <div class="capa"><nav aria-label="Menu"><button id="frases">Minhas frases</button><button id="opcoes">Ajustes</button><button id="ajuda">Como usar</button>${window.claude ? '<claude-share></claude-share>' : ''}</nav>
+      <div class="chamada"><h1>Olhar que Fala</h1>
       <p>Quem não consegue falar pede o que precisa movendo os olhos ou piscando. Usa a câmera do aparelho e é gratuito.</p>
-      ${tem ? `<div class="acoes"><button class="claro" id="usar">Usar agora</button><button class="vazado" id="novo">Preparar de novo</button></div>`
-            : `<div class="acoes"><button class="claro" id="novo">Começar</button><button class="vazado" id="toque">Ver usando o toque</button></div>`}
-      ${recado}</div>${olhos()}</header>
-    <section><h2>Três jeitos de escolher</h2><div class="jeitos">${Object.values(MODOS).map(([i, n, d]) => `<div><i>${i}</i><h3>${n}</h3><p>${d}</p></div>`).join('')}</div></section>
+      <div class="acoes">${tem ? `<button class="claro" id="usar">Usar agora<small>${MODOS[cfg.modo][1]}</small></button><button class="vazado" id="novo">Preparar de novo</button>`
+            : '<button class="claro" id="novo">Começar</button><button class="vazado" id="toque">Experimentar com toque</button>'}</div>
+      ${recado}<p class="recado" id="sem-voz" hidden>Este aparelho está sem voz em português, então as frases não serão faladas. <button id="resolver">Ver como resolver</button></p></div>${olhos()}</div>
+    <section><h2>O que a pessoa consegue fazer?</h2><div class="jeitos">${Object.entries(MODOS).map(([k, [i, n, d]]) => `<button class="opcao" id="j-${k}"><i aria-hidden="true">${i}</i><span><b>${n}</b>${d}</span></button>`).join('')}</div></section>
     <section class="faixa"><h2>Antes de usar</h2><div class="avisos">
       <p><b>Não é para emergência.</b> Esta é uma versão de teste e pode falhar. Nunca deixe como o único jeito de a pessoa pedir socorro.</p>
       <p><b>O vídeo fica no aparelho.</b> As imagens da câmera não são gravadas nem enviadas. ${window.Nativo ? '' : 'Em alguns navegadores, a voz que lê as frases usa a internet.'}</p>
       <p><b>Cada pessoa é uma.</b> Se puder, defina o melhor jeito de usar com um fonoaudiólogo ou terapeuta ocupacional.</p></div></section>
-    <nav><button id="frases">Minhas frases</button><button id="opcoes">Ajustes</button><button id="ajuda">Como usar</button>${window.claude ? '<claude-share></claude-share>' : ''}</nav>
   </div>`);
   ao('usar', () => { destravarSom(); cfg.modo === 'toque' ? usar() : posicionarCelular(true); });
   ao('novo', () => { destravarSom(); escolherModo(); });
-  ao('toque', () => { destravarSom(); cfg.modo = 'toque'; guardar(); usar(); });
-  ao('frases', editarFrases); ao('opcoes', opcoes); ao('ajuda', ajuda);
+  ao('toque', () => comecarCom('toque'));
+  for (const k of Object.keys(MODOS)) ao(`j-${k}`, () => comecarCom(k));
+  ao('frases', editarFrases); ao('opcoes', opcoes); ao('resolver', opcoes); ao('ajuda', ajuda);
   seguirPonteiro();
+  // A lista de vozes chega aos poucos; só avisa depois de dar tempo.
+  setTimeout(() => { if (meu === geracao) document.getElementById('sem-voz').hidden = situacaoDaVoz() === 'ok'; }, 2500);
+}
+function comecarCom(modo) {
+  destravarSom(); cfg.modo = modo; guardar();
+  modo === 'toque' ? usar() : posicionarCelular(false);
 }
 
 /** Os olhos da capa acompanham o mouse: mostra a ideia sem explicar. */
@@ -98,69 +112,114 @@ const pediuCamera = valor => {
 };
 
 function escolherModo() {
-  mostrar(`<div class="folha"><h2>O que a pessoa consegue fazer?</h2>
-    ${Object.entries(MODOS).map(([k, [i, n, d]]) => `<button class="opcao" id="m-${k}"><i>${i}</i><span><b>${n}</b>${d}</span></button>`).join('')}
-    <p class="nota">Na dúvida, comece por “Mexe os olhos”. O aplicativo avisa se não der certo.</p>
-    <button class="empurra" id="sair">Voltar</button></div>`, { voltar: inicio });
+  mostrar(`<div class="folha">${cabeca('O que a pessoa consegue fazer?', 1)}
+    ${Object.entries(MODOS).map(([k, [i, n, d]]) => `<button class="opcao" id="m-${k}"><i aria-hidden="true">${i}</i><span><b>${n}</b>${d}</span></button>`).join('')}
+    <p class="nota">Na dúvida, comece por “Mexe os olhos”. Se não der certo, o aplicativo avisa e sugere outro jeito.</p></div>`, { voltar: inicio });
   falar('O que a pessoa consegue fazer? Mexer os olhos, só piscar, ou tocar na tela?');
-  for (const k of Object.keys(MODOS)) ao(`m-${k}`, () => { cfg.modo = k; guardar(); k === 'toque' ? usar() : posicionarCelular(false); });
+  for (const k of Object.keys(MODOS)) ao(`m-${k}`, () => comecarCom(k));
   ao('sair', inicio);
 }
+
+const lerFrases = () => cfg.frases.split('\n').map(x => x.trim()).filter(Boolean);
+const EXEMPLOS = ['Chama a minha filha', 'Quero ouvir o jogo', 'Abre a janela', 'Quero ver as fotos'];
 
 function editarFrases() {
-  mostrar(`<div class="folha"><h2>Minhas frases</h2>
-    <p>Escreva uma frase por linha: nomes da família, gostos, pedidos do dia a dia.</p>
-    <textarea id="texto" placeholder="Chama a minha filha&#10;Quero ouvir o jogo&#10;Abre a janela"></textarea>
-    <div class="linha"><button id="sair">Cancelar</button><button class="forte" id="salvar">Salvar</button></div></div>`, { voltar: inicio });
-  const texto = document.getElementById('texto');
-  texto.value = cfg.frases;
+  let excluida = null;
+  mostrar(`<div class="folha">${cabeca('Minhas frases')}
+    <p>Nomes da família, gostos e pedidos do dia a dia. Aparecem para a pessoa em “Minhas frases”.</p>
+    <form id="nova"><label for="frase">Nova frase</label><div class="linha"><input id="frase" maxlength="80" autocomplete="off"><button class="forte">Adicionar</button></div></form>
+    <div id="aviso" role="status"></div><ul class="frases" id="lista"></ul>
+    <div id="exemplos"></div></div>`, { voltar: inicio });
+  const campo = document.getElementById('frase'), aviso = document.getElementById('aviso');
+  const gravar = l => { cfg.frases = l.join('\n'); guardar(); desenhar(); };
+  const adicionar = texto => {
+    const x = texto.trim().replace(/\s+/g, ' '), l = lerFrases();
+    if (!x) return;
+    excluida = null;
+    if (l.some(y => y.toLowerCase() === x.toLowerCase())) { aviso.textContent = 'Essa frase já está na lista.'; return; }
+    aviso.textContent = '';
+    gravar([...l, x]);
+  };
+  function desenhar() {
+    const l = lerFrases(), faltam = EXEMPLOS.filter(x => !l.includes(x));
+    document.getElementById('lista').innerHTML = l.map((x, i) => `<li><span>${esc(x)}</span><button data-ouvir="${i}" aria-label="Ouvir: ${esc(x)}">Ouvir</button><button data-excluir="${i}" aria-label="Excluir: ${esc(x)}">Excluir</button></li>`).join('');
+    document.getElementById('exemplos').innerHTML = l.length < 3 && faltam.length ? `<p class="nota">Ideias para começar. Aperte para adicionar:</p><div class="ideias">${faltam.map(x => `<button data-ideia="${x}">+ ${x}</button>`).join('')}</div>` : '';
+  }
+  desenhar();
+  document.getElementById('nova').addEventListener('submit', e => { e.preventDefault(); adicionar(campo.value); campo.value = ''; campo.focus(); });
+  tela.querySelector('.folha').addEventListener('click', e => {
+    const b = e.target.closest('button'), l = lerFrases();
+    if (!b) return;
+    if (b.dataset.ideia) adicionar(b.dataset.ideia);
+    if (b.dataset.ouvir) falar(l[b.dataset.ouvir]);
+    if (b.dataset.excluir) {
+      const i = +b.dataset.excluir;
+      excluida = [i, l[i]];
+      gravar(l.filter((_, k) => k !== i));
+      aviso.innerHTML = `Frase excluída. <button id="desfazer">Desfazer</button>`;
+      document.getElementById('desfazer').focus();
+    }
+    if (b.id === 'desfazer' && excluida) { l.splice(excluida[0], 0, excluida[1]); excluida = null; aviso.textContent = 'Frase de volta à lista.'; gravar(l); }
+  });
   ao('sair', inicio);
-  ao('salvar', () => { cfg.frases = texto.value; guardar(); inicio(); });
 }
 
-const AJUSTES = [
-  ['tempo', 'Tempo olhando para escolher', [[800, 'Curto'], [1200, 'Normal'], [2000, 'Longo'], [3000, 'Muito longo']]],
-  ['entrada', 'Movimento dos olhos', [[0.5, 'Pequeno'], [0.6, 'Normal'], [0.75, 'Só bem forte']]],
-  ['varredura', 'Velocidade ao piscar', [[1800, 'Rápida'], [2500, 'Normal'], [4000, 'Lenta'], [6000, 'Bem lenta']]],
-  ['piscada', 'Tempo de olhos fechados', [[500, 'Curto'], [700, 'Normal'], [1200, 'Longo']]],
-  ['olho', 'Qual olho seguir (da pessoa)', [['dois', 'Os dois'], ['esquerdo', 'Esquerdo'], ['direito', 'Direito']]],
-  ['lerPiscar', 'Ler opções em voz alta: piscar', [[true, 'Sim'], [false, 'Não']]],
-  ['lerOlhar', 'Ler opções em voz alta: olhar', [[true, 'Sim'], [false, 'Não']]],
-  ['genero', 'Ao agradecer, dizer', [['o', 'Obrigado'], ['a', 'Obrigada']]],
-  ['escuro', 'Cor da tela', [[false, 'Clara'], [true, 'Escura']]],
+const SIM_NAO = [[true, 'Sim'], [false, 'Não']];
+const GRUPOS = [
+  ['Para quem mexe os olhos', [
+    ['tempo', 'Tempo olhando para escolher', 'Aumente se a pessoa escolhe sem querer.', [[800, '0,8 s'], [1200, '1,2 s'], [2000, '2 s'], [3000, '3 s']]],
+    ['entrada', 'Força do movimento', 'Use “Pequeno” se a pessoa move pouco os olhos.', [[0.5, 'Pequeno'], [0.6, 'Normal'], [0.75, 'Forte']]],
+    ['lerOlhar', 'Ler as opções em voz alta', '', SIM_NAO]]],
+  ['Para quem só pisca', [
+    ['varredura', 'Tempo em cada opção', 'Aumente se a vez passa antes de a pessoa conseguir.', [[1800, '1,8 s'], [2500, '2,5 s'], [4000, '4 s'], [6000, '6 s']]],
+    ['piscada', 'Tempo de olhos fechados para escolher', '', [[500, '0,5 s'], [700, '0,7 s'], [1200, '1,2 s']]],
+    ['lerPiscar', 'Ler as opções em voz alta', '', SIM_NAO]]],
+  ['Câmera, voz e tela', [
+    ['olho', 'Olho que a câmera segue', 'Para pálpebra caída ou curativo. Se mudar, prepare de novo.', [['dois', 'Os dois'], ['esquerdo', 'Esquerdo'], ['direito', 'Direito']]],
+    ['genero', 'Ao agradecer, dizer', '', [['o', 'Obrigado'], ['a', 'Obrigada']]],
+    ['escuro', 'Cor da tela', 'A clara ajuda a iluminar o rosto. A escura incomoda menos à noite.', [[false, 'Clara'], [true, 'Escura']]]]],
 ];
 const SEM_VOZ = window.Nativo
   ? 'Este celular está sem voz em português. Abra as configurações do Android, procure “Conversão de texto em voz” e baixe Português do Brasil. Precisa de internet só nessa hora.'
   : 'Este navegador está sem voz em português. No computador, tente o Chrome ou o Edge. No celular Android, procure “Conversão de texto em voz” nas configurações e baixe Português do Brasil.';
 function opcoes() {
   const voz = situacaoDaVoz();
-  mostrar(`<div class="folha"><h2>Ajustes</h2>
-    ${AJUSTES.map(([k, n, v], a) => `<div class="ajuste"><span>${n}</span><div>${v.map(([x, r], i) =>
-      `<button data-a="${a}" data-i="${i}" aria-pressed="${cfg[k] === x}">${r}</button>`).join('')}</div></div>`).join('')}
-    <button id="voz">Testar a voz</button>
-    ${voz === 'sem_portugues' ? `<p class="nota">${SEM_VOZ}</p>` : ''}
-    <button class="forte" id="sair">Pronto</button></div>`, { voltar: inicio });
-  tela.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', () => {
-    const [k, , v] = AJUSTES[b.dataset.a];
-    // Trocar o olho muda as medidas: os ajustes gravados deixam de valer.
-    if (k === 'olho' && cfg.olho !== v[b.dataset.i][0]) cfg.ajustes = {};
-    cfg[k] = v[b.dataset.i][0]; guardar(); aplicarTema();
-    b.parentNode.querySelectorAll('button').forEach(o => o.setAttribute('aria-pressed', o === b));
-  }));
-  ao('voz', () => falar('Estou com sede. Obrigad' + cfg.genero + '.'));
+  mostrar(`<div class="folha">${cabeca('Ajustes')}<p class="nota">Cada mudança é salva na hora, só neste aparelho.</p>
+    ${GRUPOS.map(([titulo, itens]) => `<section class="grupo"><h2>${titulo}</h2>${itens.map(([k, n, dica, v]) => `<div class="ajuste" role="group" aria-label="${n}"><span><b>${n}</b>${dica}</span><div>${v.map(([x, r], i) =>
+      `<button data-k="${k}" data-i="${i}" aria-pressed="${cfg[k] === x}">${r}</button>`).join('')}</div></div>`).join('')}</section>`).join('')}
+    ${voz === 'ok' ? '' : `<p class="recado">${SEM_VOZ}</p>`}
+    <div class="linha"><button id="voz">Testar a voz</button><button id="padrao">Voltar ao padrão</button></div></div>`, { voltar: inicio });
+  const todos = GRUPOS.flatMap(x => x[1]);
+  const mudar = (k, x) => {
+    // Trocar o olho muda as medidas: o que foi gravado deixa de valer.
+    if (k === 'olho' && cfg.olho !== x) cfg.ajustes = {};
+    cfg[k] = x;
+  };
+  const pintar = () => {
+    guardar(); aplicarTema();
+    tela.querySelectorAll('[data-k]').forEach(b => b.setAttribute('aria-pressed', todos.find(a => a[0] === b.dataset.k)[3][b.dataset.i][0] === cfg[b.dataset.k]));
+  };
+  tela.querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', () => { mudar(b.dataset.k, todos.find(a => a[0] === b.dataset.k)[3][b.dataset.i][0]); pintar(); }));
+  ao('padrao', () => { todos.forEach(([k]) => mudar(k, PADRAO[k])); pintar(); });
+  ao('voz', () => falar(`Estou com sede. Obrigad${cfg.genero}.`));
   ao('sair', inicio);
 }
 
+const AJUDA = [
+  ['Prepare', [['Tela firme na frente do rosto.', 'Celular a uns 40 cm; notebook ou tablet a uns 50 cm.'],
+    ['Luz no rosto.', 'À noite, um abajur ajuda. Evite janela clara atrás da pessoa.'],
+    ['Mesma inclinação da cabeça.', 'Se a cabeça fica de lado, incline a tela para o mesmo lado.'],
+    ['Tomada e volume alto.', 'O alarme toca no volume em que o aparelho estiver.']]],
+  ['Use', [['Olhar:', 'a pessoa olha bem para o lado da opção, até passar da borda da tela, sem virar a cabeça. O botão enche e está escolhido. Depois ela volta a olhar para o meio.'],
+    ['Piscar:', 'quando a opção certa acender, a pessoa fecha os olhos até ouvir o bipe e abre.'],
+    ['Perguntas:', 'faça a pergunta e aperte “Sim ou não?” no alto da tela.'],
+    ['Cores:', 'vermelho toca o alarme, azul fala na hora e verde abre mais opções.']]],
+  ['Se algo der errado', [['Não reconhece o olhar:', 'chegue mais perto, melhore a luz e prepare de novo. Em Ajustes, tente movimento “Pequeno”.'],
+    ['Escolhe sem querer:', 'aumente o tempo em Ajustes.'],
+    ['A tela saiu do lugar:', 'volte ao início e use “Preparar de novo”.']]],
+];
 function ajuda() {
-  mostrar(`<div class="folha"><h2>Como usar</h2><ol>
-    <li>Deixe a tela na frente do rosto da pessoa, firme. Celular a uns 40 cm; notebook ou tablet a uns 50 cm.</li>
-    <li>Deixe luz no rosto. À noite, um abajur ajuda. Evite janela clara atrás da pessoa.</li>
-    <li>Se a cabeça fica de lado, incline a tela para o mesmo lado.</li>
-    <li>Clique em Começar, permita a câmera e siga a voz. Ela pede para olhar para cada lado.</li>
-    <li>Para escolher, a pessoa olha <b>bem</b> para o lado da opção, até a borda da tela ou além, sem virar a cabeça. Quando o botão encher, está escolhido. Depois volta a olhar para o meio.</li>
-    <li>Se a tela sair do lugar, use Preparar de novo.</li>
-    <li>Deixe o aparelho na tomada e com o volume alto.</li></ol>
-    <button class="empurra forte" id="sair">Entendi</button></div>`, { voltar: inicio });
+  mostrar(`<div class="folha">${cabeca('Como usar')}${AJUDA.map(([n, l]) => `<section class="grupo"><h2>${n}</h2><ul class="dicas">${l.map(([a, b]) => `<li><b>${a}</b> ${b}</li>`).join('')}</ul></section>`).join('')}</div>`, { voltar: inicio });
   ao('sair', inicio);
 }
 
@@ -174,9 +233,9 @@ function erroDaCamera(e) {
     SemCamera: 'Este navegador não libera a câmera para esta página. Abra no Chrome, Edge, Firefox ou Safari atualizado, em um endereço que comece com https.',
     SemArquivos: 'Não consegui baixar o leitor dos olhos. Confira a internet e tente de novo. Ela só é necessária na primeira vez.',
   }[e?.name] ?? 'Não consegui ligar o leitor dos olhos neste aparelho.';
-  mostrar(`<div class="folha centro"><h2>A câmera não ligou</h2><p>${texto}</p>
+  mostrar(`<div class="folha">${cabeca('A câmera não ligou')}<p>${texto}</p>
     <p class="nota">${esc(e?.name ?? '')} ${esc(e?.message ?? '')}</p>
-    <button class="forte" id="de-novo">Tentar de novo</button><button id="toque">Usar pelo toque</button><button id="sair">Voltar</button></div>`, { voltar: inicio });
+    <button class="forte" id="de-novo">Tentar de novo</button><button id="toque">Usar pelo toque</button></div>`, { voltar: inicio });
   ao('de-novo', () => posicionarCelular(false));
   ao('toque', () => { cfg.modo = 'toque'; guardar(); usar(); });
   ao('sair', inicio);
@@ -197,13 +256,13 @@ function conselho({ rosto, claridade }) {
 }
 
 async function posicionarCelular(usarSalvo) {
-  const meu = mostrar(`<div class="folha centro">${olhos()}<h2 id="ligando">Ligando a câmera…</h2><div class="barra"><div id="barra"></div></div><p class="nota">Na primeira vez são 13 MB. Depois abre rápido.</p><button id="sair">Voltar</button></div>`, { voltar: inicio });
+  const meu = mostrar(`<div class="folha">${cabeca('Ligando a câmera…', 2)}${olhos()}<div class="barra"><div id="barra"></div></div><p class="nota">Na primeira vez são 13 MB. Depois abre rápido.</p></div>`, { voltar: inicio });
   ao('sair', inicio);
   pediuCamera('1');
   try {
     await camera.ligar(parte => {
       if (meu !== geracao) return;
-      document.getElementById('ligando').textContent = 'Preparando o leitor dos olhos…';
+      tela.querySelector('h1').textContent = 'Preparando o leitor dos olhos…';
       document.getElementById('barra').style.transform = `scaleX(${parte})`;
     });
     pediuCamera('0');
@@ -211,10 +270,10 @@ async function posicionarCelular(usarSalvo) {
   if (meu !== geracao) { if (!naLeitura) camera.desligar(); return; }
 
   let ultimaDica, desde = 0, ultimaFala = -1e9, bomDesde = null, n = 0;
-  mostrar(`<div class="folha"><h2>Posicione a tela</h2><div class="janela" id="janela"></div>
+  mostrar(`<div class="folha">${cabeca('Posicione a tela', 2)}<div class="janela" id="janela"><span class="guia"></span></div>
     <p class="dica" id="dica" aria-live="polite">Procurando o rosto…</p>
     <p class="nota" id="lento" hidden>Este aparelho está lendo devagar. Feche outros programas.</p>
-    <button class="forte" id="seguir" disabled>Continuar</button><button id="sair">Voltar</button></div>`, {
+    <button class="forte empurra" id="seguir" disabled>Continuar</button></div>`, {
     voltar: inicio, cameraVisivel: true,
     leitura: (r, t) => {
       const d = conselho(r), dica = document.getElementById('dica');
@@ -226,7 +285,10 @@ async function posicionarCelular(usarSalvo) {
         if (d && t - desde > 1500 && t - ultimaFala > 7000) { ultimaFala = t; falar(d); }
       }
       bomDesde = d ? null : bomDesde ?? t;
-      document.getElementById('seguir').disabled = !r.rosto;
+      const seguir = document.getElementById('seguir');
+      seguir.disabled = !r.rosto;
+      seguir.textContent = d && r.rosto ? 'Continuar mesmo assim' : 'Continuar';
+      tela.querySelector('.guia').classList.toggle('boa', !d);
       document.getElementById('lento').hidden = !(++n > 20 && camera.ms > 220);
       if (usarSalvo && bomDesde !== null && t - bomDesde > 1500) usar();
     },
@@ -248,7 +310,7 @@ const PASSOS = {
   esquerda: ['Olhe bem para a esquerda', 'Agora olhe bem para a esquerda, passando da borda da tela. Fique olhando até o bipe.'],
   direita: ['Olhe bem para a direita', 'Agora olhe bem para a direita. Fique olhando até o bipe.'],
   cima: ['Olhe bem para cima', 'Agora olhe bem para cima. Fique olhando até o bipe.'],
-  baixo: ['Olhe bem para baixo', 'Agora olhe para baixo, sem fechar os olhos. Até o bipe.'],
+  baixo: ['Olhe bem para baixo', 'Agora olhe para baixo, sem fechar os olhos. Fique olhando até o bipe.'],
   fechado: ['Feche os olhos', 'Agora feche os olhos. Pode abrir quando ouvir o bipe.'],
 };
 
@@ -256,8 +318,9 @@ async function ajustar() {
   const passos = cfg.modo === 'olhar' ? ['centro', 'esquerda', 'direita', 'cima', 'baixo', 'fechado'] : ['centro', 'fechado'];
   const gravacoes = {};
   let destino = null;
-  const meu = mostrar(`<div class="folha centro"><div id="desenho">${olhos()}</div><h2 id="ordem">Vamos conhecer o seu olhar</h2>
-    <div class="barra"><div id="barra"></div></div><button id="sair">Parar</button></div>`, {
+  const meu = mostrar(`<div class="folha">${cabeca('Vamos conhecer o seu olhar', 3)}<div class="seta" id="seta" aria-hidden="true"></div>
+    <div class="calibra"><div id="desenho">${olhos()}</div><p id="estado">Ouça a voz e siga com os olhos.</p>
+    <div class="barra"><div id="barra"></div></div><p class="nota" id="conta"></p></div></div>`, {
     voltar: inicio,
     leitura: r => { if (destino && r.rosto && destino.length < 20) destino.push(lerMedida(r.rosto)); },
   });
@@ -268,15 +331,23 @@ async function ajustar() {
     if (!vivo()) return;
     const [titulo, frase] = PASSOS[k];
     document.getElementById('desenho').innerHTML = olhos(k);
-    document.getElementById('ordem').textContent = titulo;
+    tela.querySelector('h1').textContent = titulo;
+    const seta = document.getElementById('seta'), estado = document.getElementById('estado');
+    seta.className = `seta s-${k}`;
+    seta.textContent = { esquerda: '←', direita: '→', cima: '↑', baixo: '↓' }[k] ?? '';
+    estado.textContent = 'Prepare-se…';
+    document.getElementById('conta').textContent = `${i + 1} de ${passos.length}`;
     await falar(frase);
     await espera(1500); // tempo para o corpo responder
     if (!vivo()) return;
     destino = gravacoes[k] = [];
+    estado.textContent = 'Continue assim…';
     const fim = performance.now() + 6000;
     while (destino.length < 20 && performance.now() < fim) { await espera(60); if (!vivo()) return; }
     destino = null;
     bipe();
+    estado.textContent = 'Muito bem!';
+    seta.className = 'seta';
     document.getElementById('barra').style.transform = `scaleX(${(i + 1) / passos.length})`;
     await espera(900);
   }
@@ -297,11 +368,11 @@ function resultado(a) {
     : !a.ok ? 'Não consegui ver o rosto o tempo todo. Confira a luz e a posição e tente de novo.'
     : olhar ? 'O movimento dos olhos ficou pequeno demais para eu separar. Tente de novo com mais luz e a tela mais perto.'
             : 'Não consegui separar olho aberto de olho fechado. Tente com mais luz ou outro ângulo.';
-  mostrar(`<div class="folha centro">${olhos(serve ? 'centro' : 'fechado')}<h2>${titulo}</h2><p>${texto}</p>
-    ${serve ? '<button class="forte" id="usar">Usar agora</button>' : ''}
+  mostrar(`<div class="folha">${cabeca(titulo, 3)}${olhos(serve ? 'centro' : 'fechado')}<p>${texto}</p>
+    ${a.ok && olhar ? `<ul class="direcoes">${Object.entries({ cima: '↑ Cima', baixo: '↓ Baixo', esquerda: '← Esquerda', direita: '→ Direita' }).map(([d, n]) => `<li class="${a.direcoes.includes(d) ? 'sim' : ''}">${n}<b>${a.direcoes.includes(d) ? 'funcionou' : 'não deu'}</b></li>`).join('')}</ul>` : ''}
+    ${serve ? '<button class="forte empurra" id="usar">Usar agora</button>' : ''}
     <button id="repetir" class="${serve ? '' : 'forte'}">Repetir</button>
-    ${!serve && outro ? `<button id="trocar">Tentar ${olhar ? 'só com piscada' : 'com o movimento dos olhos'}</button>` : ''}
-    <button id="sair">Voltar ao início</button></div>`, { voltar: inicio });
+    ${!serve && outro ? `<button id="trocar">Tentar ${olhar ? 'só com piscada' : 'com o movimento dos olhos'}</button>` : ''}</div>`, { voltar: inicio });
   falar(`${titulo} ${texto}`);
   ao('usar', usar);
   ao('repetir', () => posicionarCelular(false));
@@ -322,7 +393,7 @@ let sessao = null;
 function usar() {
   const a = cfg.ajustes[cfg.modo];
   cfg.emUso = true; guardar();
-  sessao = { modo: cfg.modo, ultima: '', semRosto: 0, avisou: false };
+  sessao = { modo: cfg.modo, ultima: null, semRosto: 0, avisou: false };
   if (sessao.modo === 'olhar') {
     sessao.classificador = new Classificador(a, cfg.entrada);
     sessao.direcoes = a.direcoes;
@@ -335,16 +406,32 @@ function usar() {
 }
 const sair = () => { sessao = null; if (document.fullscreenElement) encher(); inicio(); };
 
-function itensDe(nome) {
-  if (nome !== 'minhas') return PRANCHAS[nome];
-  const f = cfg.frases.split('\n').map(x => x.trim()).filter(Boolean);
-  return f.length ? f.map(x => ({ icone: '⭐', nome: x, fala: x })) : [{ icone: '✏️', nome: 'Nenhuma frase ainda', fala: 'Por favor, escreva as minhas frases no aplicativo.' }];
+/** Um toque sem querer não pode deixar a pessoa sem voz: sair pede confirmação. */
+function pedirSaida() {
+  const b = document.getElementById('fim');
+  if (!b || b.dataset.certo) return sair();
+  b.dataset.certo = '1'; b.textContent = 'Sair mesmo?';
+  setTimeout(() => { delete b.dataset.certo; b.textContent = 'Sair'; }, 3500);
 }
 
-const htmlBloco = (item, classe, i) => `<button class="bloco ${classe}" data-i="${i}"><span class="enche"></span><i>${item.icone}</i><span>${esc(g(item.nome))}</span></button>`;
+function itensDe(nome) {
+  if (nome === 'minhas') return lerFrases().map(x => ({ icone: '⭐', nome: x, fala: x }));
+  // Sem frases escritas, a opção só gastaria o esforço da pessoa.
+  return nome === 'inicio' && !lerFrases().length ? PRANCHAS.inicio.filter(x => x.vai !== 'minhas') : PRANCHAS[nome];
+}
+
+// A cor diz o que acontece: vermelho toca o alarme, azul fala, verde abre opções, cinza navega.
+const tipo = x => x.alarme ? 'alarme' : x.acao ? 'navega' : x.vai ? 'abre' : 'fala';
+const SETAS = { cima: '↑', baixo: '↓', esquerda: '←', direita: '→' };
+const htmlBloco = (item, classe, i) => `<button class="bloco ${tipo(item)} ${classe}" data-i="${i}"><span class="enche"></span>${SETAS[i] ? `<span class="rumo" aria-hidden="true">${SETAS[i]}</span>` : ''}<i aria-hidden="true">${item.icone}</i><span class="nome${item.nome.length > 22 ? ' comprido' : ''}">${esc(g(item.nome))}</span>${item.detalhe ? `<small>${item.detalhe}</small>` : ''}</button>`;
 const podeEncher = !window.Nativo && document.fullscreenEnabled;
 const encher = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
-const topo = () => `<div class="topo"><button id="fim">Sair</button><span class="sinal" id="sinal">${esc(sessao.ultima)}</span>${podeEncher ? '<button id="cheia">Tela cheia</button>' : ''}<button id="simnao">Sim / Não</button></div>`;
+function topo(nome) {
+  const u = sessao.ultima;
+  const meio = nome !== 'inicio' ? `<h1>${TITULOS[nome]}</h1>`
+    : `<h1 class="oculto">Prancha</h1>${u ? `<button class="ultima" id="ouvir" aria-label="Ouvir de novo: ${esc(u.frase)}"><span>🔊 ${esc(u.frase)}</span><small>${u.hora}</small></button>` : ''}`;
+  return `<div class="topo"><button id="fim">Sair</button><div class="sinal" id="sinal">${meio}</div><p class="alerta" id="alerta" role="status" hidden>Não vejo o rosto</p>${podeEncher ? '<button class="so-grande" id="cheia">Tela cheia</button>' : ''}<button id="simnao">Sim ou não?</button></div>`;
+}
 
 function prancha(nome, pagina = 0) {
   desligarSirene();
@@ -357,13 +444,13 @@ function prancha(nome, pagina = 0) {
   let corpo, mapa;
   if (olhar) {
     mapa = posicionar(itens, s.direcoes);
-    const faixa = d => s.direcoes.includes(d) ? 'minmax(0,1fr)' : '0';
-    const lados = s.direcoes.includes('esquerda') || s.direcoes.includes('direita');
+    const faixa = d => mapa[d] ? 'minmax(0,1fr)' : '0';
+    const lados = mapa.esquerda || mapa.direita;
     corpo = `<div class="prancha cruz" style="grid-template-areas:'cima cima cima' 'esquerda meio direita' 'baixo baixo baixo';grid-template-rows:${faixa('cima')} ${lados ? 'minmax(0,1.3fr)' : '60px'} ${faixa('baixo')}">
-      <div class="meio"><span></span></div>${Object.entries(mapa).map(([d, x]) => htmlBloco(x, `d-${d}`, d)).join('')}</div>`;
-  } else corpo = `<div class="prancha lista">${itens.map((x, i) => htmlBloco(x, '', i)).join('')}</div>`;
+      <div class="meio" aria-hidden="true"><span></span>descanse aqui</div>${Object.entries(mapa).map(([d, x]) => htmlBloco(x, `d-${d}`, d)).join('')}</div>`;
+  } else corpo = `<div class="prancha lista ${s.modo}">${itens.map((x, i) => htmlBloco(x, '', i)).join('')}</div>`;
 
-  const opcoesDeTela = { voltar: sair };
+  const opcoesDeTela = { voltar: nome === 'inicio' ? pedirSaida : () => prancha('inicio') };
   const escolher = item => {
     if (!item) return;
     confirma();
@@ -374,9 +461,9 @@ function prancha(nome, pagina = 0) {
     dizer(item);
   };
   if (olhar) opcoesDeTela.leitura = leituraDoOlhar(d => escolher(mapa[d]));
-  const meu = mostrar(`<div class="uso">${topo()}${corpo}</div>`, opcoesDeTela);
+  const meu = mostrar(`<div class="uso">${topo(nome)}${corpo}</div>`, opcoesDeTela);
   tela.querySelectorAll('.bloco').forEach(b => b.addEventListener('click', () => escolher(olhar ? mapa[b.dataset.i] : itens[b.dataset.i])));
-  ao('fim', sair); ao('simnao', () => prancha('simnao')); ao('cheia', encher);
+  ao('fim', pedirSaida); ao('ouvir', () => falar(s.ultima.frase)); ao('simnao', () => prancha('simnao')); ao('cheia', encher);
   if (s.modo === 'piscar') varrer(meu, itens, escolher);
   else if (olhar && cfg.lerOlhar) {
     const lado = { cima: 'Em cima', baixo: 'Embaixo', esquerda: 'Esquerda', direita: 'Direita' };
@@ -386,14 +473,11 @@ function prancha(nome, pagina = 0) {
 
 /** Avisa o cuidador quando a câmera perde o rosto. */
 function vigiarRosto(r, t) {
-  const s = sessao, sinal = document.getElementById('sinal');
-  if (r.rosto) {
-    if (s.semRosto && sinal) { sinal.classList.remove('ruim'); sinal.textContent = s.ultima; }
-    s.semRosto = 0; s.avisou = false;
-    return true;
-  }
+  const s = sessao, alerta = document.getElementById('alerta'), sinal = document.getElementById('sinal');
+  const avisar = sim => { if (alerta && alerta.hidden === sim) { alerta.hidden = !sim; sinal.hidden = sim; } };
+  if (r.rosto) { avisar(false); s.semRosto = 0; s.avisou = false; return true; }
   s.semRosto ||= t;
-  if (t - s.semRosto > 3000 && sinal) { sinal.classList.add('ruim'); sinal.textContent = 'Não vejo o rosto'; }
+  if (t - s.semRosto > 3000) avisar(true);
   if (t - s.semRosto > 20000 && !s.avisou) { s.avisou = true; falar('Não estou vendo o rosto. Ajuste a tela, por favor.'); }
   return false;
 }
@@ -441,9 +525,9 @@ async function varrer(meu, itens, escolher) {
 
 function dizer(item) {
   const frase = g(item.fala);
-  sessao.ultima = `Disse: ${frase}`;
+  sessao.ultima = { frase, hora: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) };
   if (item.alarme) return alarme(item, frase);
-  const meu = mostrar(`<div class="uso"><div class="falando" id="cartao"><i>${item.icone}</i>${esc(frase)}</div></div>`, { voltar: () => prancha('inicio') });
+  const meu = mostrar(`<div class="uso"><div class="falando" id="cartao" role="status"><i aria-hidden="true">${item.icone}</i><h1>${esc(frase)}</h1></div></div>`, { voltar: () => prancha('inicio') });
   Promise.all([falar(frase), espera(3000)]).then(() => { if (meu === geracao) prancha('inicio'); });
   ao('cartao', () => prancha('inicio'));
 }
@@ -454,7 +538,7 @@ function alarme(item, frase) {
   const como = { cima: 'olhe para cima', baixo: 'olhe para baixo', esquerda: 'olhe para a esquerda', direita: 'olhe para a direita' };
   const dica = fim ? `Para parar, toque ou ${como[fim]}` : s.modo === 'piscar' ? 'Para parar, toque ou feche os olhos um instante' : 'Toque para parar';
   const volta = () => prancha('inicio');
-  mostrar(`<div class="uso"><div class="falando socorro"><i>${item.icone}</i>${esc(frase)}${htmlBloco(parar, '', fim ?? 0)}<p style="font-size:18px;font-weight:400">${dica}</p></div></div>`, { voltar: volta });
+  mostrar(`<div class="uso"><div class="falando socorro" role="alert"><i aria-hidden="true">${item.icone}</i><h1>${esc(frase)}</h1>${htmlBloco(parar, '', fim ?? 0)}<p class="dica-alarme">${dica}</p></div></div>`, { voltar: volta });
   tela.querySelector('.bloco').addEventListener('click', volta);
   if (fim) naLeitura = leituraDoOlhar(d => { if (d === fim) volta(); });
   if (s.modo === 'piscar') {
@@ -498,7 +582,7 @@ document.addEventListener('visibilitychange', async () => {
 });
 /** Depois de uma queda, volta direto para a prancha, sem depender do cuidador. */
 async function retomar() {
-  const meu = mostrar(`<div class="folha centro">${olhos()}<h2>Voltando…</h2></div>`, { voltar: inicio });
+  const meu = mostrar(`<div class="folha centro">${olhos()}<h1>Voltando…</h1></div>`, { voltar: inicio });
   try { if (cfg.modo !== 'toque') await camera.ligar(); } catch (e) { return erroDaCamera(e); }
   if (meu === geracao) usar(); else if (!naLeitura) camera.desligar();
 }

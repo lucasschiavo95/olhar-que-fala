@@ -27,7 +27,7 @@ const fotos = process.argv[2];
     srv.kill(); await new Promise(r => setTimeout(r, 500));
     await p.reload(); await ate(/Usar agora/); await p.click('#usar'); await ate(/Chamar/, 60000); await foto('piscar');
     console.log('site: abre e lê os olhos sem internet ok');
-    await p.click('#fim'); await p.click('#ajuda'); await foto('ajuda');
+    await p.click('#fim'); await p.click('#fim'); await p.click('#ajuda'); await foto('ajuda');
     // Sem câmera e com permissão negada, a tela explica e oferece o toque.
     await p.reload(); await p.evaluate(() => { navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('negada', 'NotAllowedError'); }; });
     await p.click('#novo'); await p.click('#m-olhar'); await ate(/Permita a câmera/); await foto('negada');

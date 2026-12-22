@@ -44,8 +44,8 @@ const OLHAR = { centro: [0, 0], esquerda: [11, 0], direita: [-11, 0], cima: [0, 
     // piscada natural e olho fechado (sono) não escolhem
     await olhar('centro', 1); await p.waitForTimeout(6000); await olhar('centro'); await p.waitForTimeout(400);
     assert.match(await texto(), /Chamar/); assert.deepEqual(await ditos(), []);
-    const mapa = () => p.evaluate(() => Object.fromEntries([...document.querySelectorAll('.bloco')].map(b => [b.dataset.i, b.innerText.split('\n').pop()])));
-    const onde = async nome => { for (let k = 0; k < 14; k++) { const m = await mapa(); const d = Object.keys(m).find(x => m[x] === nome); if (d) return d; const mais = Object.keys(m).find(x => m[x] === 'Mais opções'); const antes = JSON.stringify(m); await olhar('centro'); await p.waitForTimeout(700); await olhar(mais); await p.waitForFunction(o => JSON.stringify(Object.fromEntries([...document.querySelectorAll('.bloco')].map(b => [b.dataset.i, b.innerText.split('\n').pop()]))) !== o, antes, { timeout: 6000 }); await olhar('centro'); } throw new Error('não achei ' + nome); };
+    const mapa = () => p.evaluate(() => Object.fromEntries([...document.querySelectorAll('.bloco')].map(b => [b.dataset.i, b.querySelector('.nome').innerText])));
+    const onde = async nome => { for (let k = 0; k < 14; k++) { const m = await mapa(); const d = Object.keys(m).find(x => m[x] === nome); if (d) return d; const mais = Object.keys(m).find(x => / opções$/.test(m[x])); const antes = JSON.stringify(m); await olhar('centro'); await p.waitForTimeout(700); await olhar(mais); await p.waitForFunction(o => JSON.stringify(Object.fromEntries([...document.querySelectorAll('.bloco')].map(b => [b.dataset.i, b.querySelector('.nome').innerText]))) !== o, antes, { timeout: 6000 }); await olhar('centro'); } throw new Error('não achei ' + nome); };
     let d = await onde('Água'); await olhar('centro'); await p.waitForTimeout(700); await olhar(d); await p.waitForTimeout(800); await foto('7-escolhendo');
     await ate(/Estou com sede/); await foto('8-falando'); await olhar('centro');
     assert.ok((await ditos()).includes('Estou com sede.')); await ate(/Chamar/);
@@ -60,7 +60,7 @@ const OLHAR = { centro: [0, 0], esquerda: [11, 0], direita: [-11, 0], cima: [0, 
     console.log('olhar: alarme, descanso e volta ok');
     await p.evaluate(() => { window.__rosto.some = true; }); await ate(/Não vejo o rosto/); await foto('11-sem-rosto');
     await p.evaluate(() => { window.__rosto.some = false; });
-    await p.click('#fim');
+    await p.click('#fim'); await ate(/Sair mesmo/); await p.click('#fim');
     } else {
     // ----- modo piscada -----
     await p.click('#novo'); await p.click('#m-piscar'); await ate(/Posicione/, 60000); await ate(/Muito bom/, 15000); await p.click('#seguir');
@@ -79,7 +79,7 @@ const OLHAR = { centro: [0, 0], esquerda: [11, 0], direita: [-11, 0], cima: [0, 
     await ate(/Descansando/, 70000);
     for (let i = 0; i < 2; i++) { await olhar('centro', 1); await p.waitForTimeout(1300); await olhar('centro'); await p.waitForTimeout(700); } await ate(/Chamar/);
     console.log('piscada: descanso sozinho e volta ok');
-    await p.click('#fim');
+    await p.click('#fim'); await ate(/Sair mesmo/); await p.click('#fim');
     }
     await p.click('#opcoes'); await foto('13-ajustes');
     assert.deepEqual(erros, []); assert.deepEqual(fora, []); console.log('sem erros e sem nenhuma conexão para fora');

@@ -15,7 +15,8 @@ self.addEventListener('fetch', e => {
     // O leitor dos olhos (13 MB) não muda: baixa uma vez só, para poupar dados.
     if (guardado && u.pathname.includes('/vendor/')) return guardado;
     try {
-      const r = await fetch(e.request);
+      // Confere sempre a versão nova, para não misturar arquivos antigos e novos.
+      const r = await fetch(e.request, { cache: 'no-cache' });
       if (r.ok) e.waitUntil(c.put(e.request, r.clone()));
       return r;
     } catch (erro) {
