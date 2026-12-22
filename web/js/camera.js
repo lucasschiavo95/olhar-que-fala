@@ -36,7 +36,7 @@ async function baixar(base, aoBaixar) {
 }
 
 export class Camera {
-  constructor(video) { this.video = video; this.aoLer = () => {}; this.ligada = false; this.ms = 0; }
+  constructor(video) { this.video = video; this.aoLer = () => {}; this.ligada = false; this.ms = 0; this.giro = 0; this.semRosto = 0; }
 
   /** aoBaixar recebe de 0 a 1 enquanto os arquivos do leitor chegam. */
   async ligar(aoBaixar = () => {}) {
@@ -76,7 +76,8 @@ export class Camera {
     const inicio = performance.now();
     if (this.video.readyState >= 2 && this.video.currentTime !== this.quadro) {
       this.quadro = this.video.currentTime;
-      const r = this.detector.detectForVideo(this.video, inicio);
+      const r = this.detector.detectForVideo(this.quadroEmPe(), inicio);
+      this.acertarGiro(r.faceLandmarks?.[0], inicio);
       const gasto = performance.now() - inicio;
       this.ms = this.ms ? this.ms * 0.9 + gasto * 0.1 : gasto;
       this.aoLer(this.resumir(r), inicio);
@@ -86,8 +87,37 @@ export class Camera {
     this.relogio = setTimeout(() => this.ciclo(), Math.max(20, INTERVALO - gasto));
   }
 
+  /** O detector acha mal um rosto deitado. Entrega a imagem girada em quartos de volta, com o rosto em pé. */
+  quadroEmPe() {
+    this.giroUsado = this.giro;
+    if (!this.giro) return this.video;
+    const { videoWidth: L, videoHeight: A } = this.video, c = this.folha ??= document.createElement('canvas');
+    const [l, a] = this.giro % 2 ? [A, L] : [L, A];
+    if (c.width !== l || c.height !== a) { c.width = l; c.height = a; }
+    const x = c.getContext('2d');
+    x.setTransform(1, 0, 0, 1, l / 2, a / 2);
+    x.rotate(this.giro * Math.PI / 2);
+    x.drawImage(this.video, -L / 2, -A / 2);
+    return c;
+  }
+
+  /** Sem rosto por um instante, tenta outra posição; com rosto muito torto, endireita. */
+  acertarGiro(pontos, t) {
+    // Conta o tempo sem rosto; achar em lampejos não zera, porque pode ser engano.
+    const dt = Math.min(300, t - (this.lidoEm ?? t));
+    this.lidoEm = t;
+    this.semRosto = Math.max(0, this.semRosto + (pontos ? -dt / 2 : dt));
+    if (this.semRosto > 700) { this.semRosto = 0; this.giro = { 0: 1, 1: 3, 3: 2, 2: 0 }[this.giro]; return; }
+    if (!pontos) return;
+    const [L, A] = this.giro % 2 ? [this.video.videoHeight, this.video.videoWidth] : [this.video.videoWidth, this.video.videoHeight];
+    const graus = Math.atan2((pontos[263].y - pontos[33].y) * A, (pontos[263].x - pontos[33].x) * L) * 180 / Math.PI;
+    if (Math.abs(graus) > 60) this.giro = (this.giro - Math.round(graus / 90) + 4) % 4;
+  }
+
   resumir(r) {
-    const pontos = r.faceLandmarks?.[0];
+    // Devolve os pontos para a posição da imagem original da câmera.
+    const desfaz = [p => p, p => ({ x: p.y, y: 1 - p.x }), p => ({ x: 1 - p.x, y: 1 - p.y }), p => ({ x: 1 - p.y, y: p.x })][this.giroUsado];
+    const pontos = r.faceLandmarks?.[0]?.map(desfaz);
     if (!pontos) return { rosto: null, claridade: this.claridade(0.25, 0.2, 0.5, 0.6) };
     let x0 = 1, x1 = 0, y0 = 1, y1 = 0;
     for (const p of pontos) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
